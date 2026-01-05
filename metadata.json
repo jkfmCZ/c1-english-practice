@@ -1,0 +1,7 @@
+{
+  "name": "C1 English Master",
+  "description": "A comprehensive C1 English preparation tool featuring AI-powered writing analysis, real-time speaking practice, and advanced vocabulary building.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
