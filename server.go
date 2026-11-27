@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -34,13 +35,8 @@ func loadEnv() {
 		value = strings.Trim(value, `"'`)
 
 		os.Setenv(key, value)
-
-		if strings.Contains(key, "KEY") || strings.Contains(key, "PASS") {
-			log.Printf("Loaded ENV: %s=*****", key)
-		} else {
-			log.Printf("Loaded ENV: %s=%s", key, value)
-		}
 	}
+	log.Println("Configuration loaded from .env")
 }
 
 func main() {
@@ -86,24 +82,34 @@ func serveIndexWithEnv(w http.ResponseWriter) {
 		return
 	}
 
-	// Fetch environment
+	// Support both API_KEY and GEMINI_API_KEY in .env
 	apiKey := os.Getenv("API_KEY")
-	appUser := os.Getenv("APP_USER")
-	appPass := os.Getenv("APP_PASS")
-	appUsers := os.Getenv("APP_USERS") // Multi-user support: "user:pass,user2:pass2"
+	if apiKey == "" {
+		apiKey = os.Getenv("GEMINI_API_KEY")
+	}
+
+	envPayload := map[string]string{
+		"API_KEY":        apiKey,
+		"GEMINI_API_KEY": apiKey,
+		"GEMINI_MODEL":   os.Getenv("GEMINI_MODEL"),
+		"APP_USER":       os.Getenv("APP_USER"),
+		"APP_PASS":       os.Getenv("APP_PASS"),
+		"APP_USERS":      os.Getenv("APP_USERS"),
+	}
+
+	jsonBytes, err := json.Marshal(envPayload)
+	if err != nil {
+		http.Error(w, "failed to encode environment", http.StatusInternalServerError)
+		return
+	}
 
 	envScript := fmt.Sprintf(`
     <script>
       window.process = {
-        env: {
-          API_KEY: "%s",
-          APP_USER: "%s",
-          APP_PASS: "%s",
-          APP_USERS: "%s"
-        }
+        env: %s
       };
     </script>
-    `, apiKey, appUser, appPass, appUsers)
+    `, string(jsonBytes))
 
 	output := bytes.Replace(htmlData, []byte("<!--ENV_INJECTION_POINT-->"), []byte(envScript), 1)
 
