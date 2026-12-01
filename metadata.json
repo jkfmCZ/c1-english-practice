@@ -3,5 +3,8 @@
   "description": "A comprehensive C1 English preparation tool featuring AI-powered writing analysis, real-time speaking practice, and advanced vocabulary building.",
   "requestFramePermissions": [
     "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }

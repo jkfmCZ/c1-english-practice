@@ -1,0 +1,11 @@
+services:
+  c1-app:
+    build: .
+    ports:
+      - "8128:8128"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=8128
+    restart: unless-stopped

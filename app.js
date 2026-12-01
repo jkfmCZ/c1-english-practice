@@ -302,7 +302,7 @@ var formatGeminiError = (err) => {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes("API_KEY_INVALID") || raw.includes("API key not valid") || raw.includes("401") || raw.includes("403")) {
     return new Error(
-      "Your Gemini API key was rejected (invalid, expired, or lacking permission). Generate a new key in Google AI Studio and update .env or API Key Settings."
+      `Your Gemini API key was rejected: ${raw}`
     );
   }
   if (raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED") || raw.includes("quota")) {

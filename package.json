@@ -2,14 +2,24 @@
   "name": "c1-english-master",
   "version": "1.0.0",
   "description": "C1 English Master App",
+  "type": "module",
   "scripts": {
-    "dev": "npm run build && go run server.go",
-    "build": "esbuild index.tsx --bundle --outfile=app.js --format=esm --loader:.tsx=tsx --external:react --external:react-dom --external:react-dom/client --external:@google/genai"
+    "dev": "NODE_ENV=development tsx server.ts",
+    "build": "vite build",
+    "start": "node server.ts",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@google/genai": "^0.3.0",
+    "@google/genai": "^3.6.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@vitejs/plugin-react": "^6.3.0",
+    "express": "^5.3.0",
     "react": "^18.3.0",
-    "react-dom": "^18.3.0"
+    "react-dom": "^18.3.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "vite": "^8.4.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

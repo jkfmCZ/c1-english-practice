@@ -3,163 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light" />
     <title>Cambridge English Master (B2 &amp; C1)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-      :root {
-        --theme-accent: #4f46e5;
-        --theme-accent-hover: #4338ca;
-        --theme-accent-soft: #eef2ff;
-        --theme-accent-soft-hover: #e0e7ff;
-        --theme-accent-soft-text: #4338ca;
-        --theme-accent-border: #a5b4fc;
-        --theme-gradient-from: #4f46e5;
-        --theme-gradient-to: #0891b2;
-        --theme-text-gradient-from: #818cf8;
-        --theme-text-gradient-to: #22d3ee;
-        --theme-sidebar-bg: #0f172a;
-        --theme-sidebar-surface: #1e293b;
-        --theme-sidebar-surface-hover: #334155;
-        --theme-sidebar-border: #1e293b;
-        --theme-sidebar-muted: #94a3b8;
-        --theme-page-bg: #f8fafc;
-        --theme-card-border: #e2e8f0;
-        --theme-ring: rgba(79, 70, 229, 0.35);
-      }
-
-      body {
-        font-family: 'Inter', sans-serif;
-        background-color: var(--theme-page-bg);
-        transition: background-color 0.25s ease;
-      }
-
-      input, textarea, select {
-        background-color: #ffffff !important;
-        color: #0f172a !important;
-        border-color: #cbd5e1;
-      }
-
-      input:focus, textarea:focus, select:focus {
-        border-color: var(--theme-accent) !important;
-        box-shadow: 0 0 0 3px var(--theme-ring);
-      }
-
-      input::placeholder, textarea::placeholder {
-        color: #94a3b8 !important;
-      }
-
-      .theme-page-bg {
-        background-color: var(--theme-page-bg);
-      }
-
-      .theme-sidebar {
-        background-color: var(--theme-sidebar-bg);
-      }
-
-      .theme-sidebar-border {
-        border-color: var(--theme-sidebar-border);
-      }
-
-      .theme-sidebar-surface {
-        background-color: var(--theme-sidebar-surface);
-      }
-
-      .theme-sidebar-surface:hover {
-        background-color: var(--theme-sidebar-surface-hover);
-      }
-
-      .theme-sidebar-muted {
-        color: var(--theme-sidebar-muted);
-      }
-
-      .theme-accent-bg {
-        background-color: var(--theme-accent);
-      }
-
-      .theme-accent-bg:hover:not(:disabled) {
-        background-color: var(--theme-accent-hover);
-      }
-
-      .theme-accent-text {
-        color: var(--theme-accent);
-      }
-
-      .theme-accent-soft-bg {
-        background-color: var(--theme-accent-soft);
-        color: var(--theme-accent-soft-text);
-      }
-
-      .theme-accent-soft-btn {
-        background-color: var(--theme-accent-soft);
-        color: var(--theme-accent-soft-text);
-      }
-
-      .theme-accent-soft-btn:hover:not(:disabled) {
-        background-color: var(--theme-accent-soft-hover);
-      }
-
-      .theme-accent-border {
-        border-color: var(--theme-accent-border);
-      }
-
-      .theme-card-border {
-        border-color: var(--theme-card-border);
-      }
-
-      .theme-gradient {
-        background: linear-gradient(135deg, var(--theme-gradient-from), var(--theme-gradient-to));
-      }
-
-      .theme-text-gradient {
-        background: linear-gradient(90deg, var(--theme-text-gradient-from), var(--theme-text-gradient-to));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-
-      .theme-brand-gradient {
-        background: linear-gradient(90deg, var(--theme-gradient-from), var(--theme-gradient-to));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-
-      .theme-spinner {
-        border-color: var(--theme-accent);
-        border-top-color: transparent;
-      }
-
-      ::-webkit-scrollbar {
-        width: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: #f1f1f1;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 4px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #94a3b8;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.30.0",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/"
-  }
-}
-</script>
-</head>
+    <meta
+      name="description"
+      content="A comprehensive Cambridge B2 First &amp; C1 Advanced English preparation tool featuring AI-powered writing analysis, Use of English drills, reading comprehension, and vocabulary building."
+    />
+    <meta property="og:title" content="Cambridge English Master (B2 &amp; C1)" />
+    <meta
+      property="og:description"
+      content="A comprehensive Cambridge B2 First &amp; C1 Advanced English preparation tool featuring AI-powered writing analysis, Use of English drills, reading comprehension, and vocabulary building."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
   <body>
-    <!--ENV_INJECTION_POINT-->
     <div id="root"></div>
-    <!-- Point to the bundled file created by Docker/esbuild instead of the raw TSX -->
-    <script type="module" src="./app.js"></script>
-</body>
+    <script type="module" src="/index.tsx"></script>
+  </body>
 </html>

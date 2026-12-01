@@ -57,6 +57,7 @@ func main() {
 				return
 			}
 			w.Header().Set("Content-Type", "application/javascript")
+			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 			w.Write(data)
 			return
 		}
@@ -114,5 +115,6 @@ func serveIndexWithEnv(w http.ResponseWriter) {
 	output := bytes.Replace(htmlData, []byte("<!--ENV_INJECTION_POINT-->"), []byte(envScript), 1)
 
 	w.Header().Set("Content-Type", "text/html")
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 	w.Write(output)
 }

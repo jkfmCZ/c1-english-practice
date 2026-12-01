@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppMode, ExamLevel, EXAM_LEVELS } from './types';
 import { ThemeId, THEMES, THEME_LIST, applyThemeToDocument } from './themes';
-import {
-  getConfiguredModel,
-  getCustomApiKey,
-  hasApiKey,
-  setCustomApiKey
-} from './services/gemini';
+import { getAuthToken, setAuthToken, setOnUnauthorized } from './services/gemini';
 import { WritingModule } from './components/WritingModule';
 import { UseOfEnglishModule } from './components/UseOfEnglishModule';
 import { ReadingModule } from './components/ReadingModule';
@@ -38,21 +33,20 @@ const getInitialTheme = (): ThemeId => {
 
 const App: React.FC = () => {
   // Login State
+  const [authChecked, setAuthChecked] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // App State
   const [mode, setMode] = useState<AppMode>(AppMode.DASHBOARD);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [level, setLevel] = useState<ExamLevel>(getInitialLevel);
   const [theme, setTheme] = useState<ThemeId>(getInitialTheme);
-
-  // API Key Settings Modal State
-  const [apiModalOpen, setApiModalOpen] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [apiKeySavedMsg, setApiKeySavedMsg] = useState('');
 
   const levelInfo = EXAM_LEVELS[level];
 
@@ -73,58 +67,83 @@ const App: React.FC = () => {
     }
   }, [level]);
 
-  const openApiSettings = () => {
-    setApiKeyInput(getCustomApiKey());
-    setApiKeySavedMsg('');
-    setApiModalOpen(true);
-  };
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setIsAuthenticated(false);
+      setPassword('');
+      setLoginError('Session expired. Please sign in again.');
+    });
+    return () => setOnUnauthorized(null);
+  }, []);
 
-  const handleSaveApiKey = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/status')
+      .then(res => res.json())
+      .then(data => {
+        if (!active) return;
+        setSetupRequired(Boolean(data?.setupRequired));
+        setAuthChecked(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSetupRequired(false);
+        setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCustomApiKey(apiKeyInput);
-    setApiKeySavedMsg(
-      apiKeyInput.trim()
-        ? 'Custom Gemini API key saved for this browser!'
-        : 'Cleared custom key. Using server .env key.'
-    );
-  };
+    setLoginError('');
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const env = (window as any).process?.env || {};
-
-    // 1. Check legacy single user
-    const singleUser = env.APP_USER;
-    const singlePass = env.APP_PASS;
-    if (singleUser && username === singleUser && password === singlePass) {
-      setIsAuthenticated(true);
-      setLoginError('');
+    if (setupRequired && password !== confirmPassword) {
+      setLoginError('Passwords do not match');
       return;
     }
 
-    // 2. Check multi-user list (format: "user1:pass1,user2:pass2")
-    const usersList = env.APP_USERS || '';
-    if (usersList) {
-      const pairs = usersList.split(',');
-      const match = pairs.some((pair: string) => {
-        const parts = pair.split(':');
-        if (parts.length < 2) return false;
-
-        const u = parts[0].trim();
-        const p = parts[1].trim();
-
-        return u === username && p === password;
+    setAuthSubmitting(true);
+    try {
+      const endpoint = setupRequired ? '/api/auth/setup' : '/api/auth/login';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
       });
-
-      if (match) {
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && typeof data.token === 'string') {
+        setAuthToken(data.token);
+        setUsername(data.username || username);
+        setPassword('');
+        setConfirmPassword('');
+        setSetupRequired(false);
         setIsAuthenticated(true);
-        setLoginError('');
         return;
       }
+      setLoginError(typeof data?.error === 'string' ? data.error : 'Invalid credentials');
+    } catch {
+      setLoginError('Unable to reach login service');
+    } finally {
+      setAuthSubmitting(false);
     }
+  };
 
-    setLoginError('Invalid credentials');
+  const handleSignOut = async () => {
+    const token = getAuthToken();
+    if (token) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {
+        // ignore network errors during sign-out
+      });
+    }
+    setAuthToken(null);
+    setPassword('');
+    setConfirmPassword('');
+    setIsAuthenticated(false);
   };
 
   const handleNavClick = (newMode: AppMode) => {
@@ -132,13 +151,25 @@ const App: React.FC = () => {
     setSidebarOpen(false);
   };
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center theme-page-bg p-4">
+        <div className="text-slate-500 text-sm font-medium">Loading Cambridge Master...</div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center theme-page-bg p-4">
         <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border theme-card-border">
           <div className="text-center mb-6">
             <h1 className="text-3xl font-bold theme-brand-gradient">Cambridge Master</h1>
-            <p className="text-slate-500 mt-1 text-sm">B2 First &amp; C1 Advanced Prep</p>
+            <p className="text-slate-500 mt-1 text-sm">
+              {setupRequired
+                ? 'First-run setup: create your admin account'
+                : 'B2 First & C1 Advanced Prep'}
+            </p>
           </div>
 
           {/* Quick Theme Picker on Login */}
@@ -160,11 +191,13 @@ const App: React.FC = () => {
             ))}
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form onSubmit={handleAuthSubmit} className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-2">Username</label>
               <input
                 type="text"
+                required
+                autoComplete="username"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 className="w-full p-3 bg-white text-slate-900 border border-slate-300 rounded-lg outline-none"
@@ -175,20 +208,45 @@ const App: React.FC = () => {
               <label className="block text-sm font-medium text-slate-700 mb-2">Password</label>
               <input
                 type="password"
+                required
+                minLength={setupRequired ? 8 : 1}
+                autoComplete={setupRequired ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="w-full p-3 bg-white text-slate-900 border border-slate-300 rounded-lg outline-none"
-                placeholder="Enter password"
+                placeholder={setupRequired ? 'At least 8 characters' : 'Enter password'}
               />
             </div>
+            {setupRequired && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Confirm Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  className="w-full p-3 bg-white text-slate-900 border border-slate-300 rounded-lg outline-none"
+                  placeholder="Repeat password"
+                />
+              </div>
+            )}
             {loginError && (
               <p className="text-red-500 text-sm text-center font-medium">{loginError}</p>
             )}
             <button
               type="submit"
-              className="w-full theme-accent-bg text-white font-bold py-3 rounded-xl transition-all shadow-lg active:scale-95"
+              disabled={authSubmitting}
+              className="w-full theme-accent-bg text-white font-bold py-3 rounded-xl transition-all shadow-lg active:scale-95 disabled:opacity-60"
             >
-              Access App
+              {authSubmitting
+                ? 'Signing in...'
+                : setupRequired
+                  ? 'Create Account & Continue'
+                  : 'Access App'}
             </button>
           </form>
         </div>
@@ -406,19 +464,10 @@ const App: React.FC = () => {
         </nav>
 
         <div className="p-4 border-t theme-sidebar-border text-xs theme-sidebar-muted space-y-2">
-          <button
-            onClick={openApiSettings}
-            className="w-full py-2 px-3 rounded-lg theme-sidebar-surface text-white/90 hover:text-white flex items-center justify-center gap-2 font-medium transition-colors"
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${hasApiKey() ? 'bg-emerald-400' : 'bg-red-400'}`}
-            />
-            API Key Settings
-          </button>
           <div className="text-center pt-1">
             Logged in as <span className="text-white font-medium">{username}</span>
             <button
-              onClick={() => setIsAuthenticated(false)}
+              onClick={handleSignOut}
               className="block w-full mt-1.5 text-rose-300 hover:text-rose-200 font-medium"
             >
               Sign Out
@@ -526,118 +575,15 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {mode === AppMode.USE_OF_ENGLISH && (
-            <UseOfEnglishModule level={level} onOpenApiSettings={openApiSettings} />
-          )}
-          {mode === AppMode.READING && (
-            <ReadingModule level={level} onOpenApiSettings={openApiSettings} />
-          )}
-          {mode === AppMode.WRITING && (
-            <WritingModule level={level} onOpenApiSettings={openApiSettings} />
-          )}
-          {mode === AppMode.VOCABULARY && (
-            <VocabModule level={level} onOpenApiSettings={openApiSettings} />
-          )}
+          {mode === AppMode.USE_OF_ENGLISH && <UseOfEnglishModule level={level} />}
+          {mode === AppMode.READING && <ReadingModule level={level} />}
+          {mode === AppMode.WRITING && <WritingModule level={level} />}
+          {mode === AppMode.VOCABULARY && <VocabModule level={level} />}
           {mode === AppMode.QUICK_DRILL && (
-            <QuickSession
-              level={level}
-              onExit={() => setMode(AppMode.DASHBOARD)}
-              onOpenApiSettings={openApiSettings}
-            />
+            <QuickSession level={level} onExit={() => setMode(AppMode.DASHBOARD)} />
           )}
         </div>
       </main>
-
-      {/* API Key Settings Modal */}
-      {apiModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border theme-card-border w-full max-w-md p-6 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-bold text-slate-800">Gemini API Key Settings</h3>
-              <button
-                onClick={() => setApiModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Need a new AI token? Generate a free or paid key in{' '}
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="theme-accent-text font-semibold underline"
-              >
-                Google AI Studio
-              </a>
-              , then paste it into your <code className="bg-slate-100 px-1 rounded">.env</code> file
-              or override it below for this browser.
-            </p>
-
-            <div className="text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1 text-slate-600">
-              <div>
-                Active model: <strong className="text-slate-800">{getConfiguredModel()}</strong>
-              </div>
-              <div>
-                Key status:{' '}
-                <strong className={hasApiKey() ? 'text-emerald-600' : 'text-red-600'}>
-                  {getCustomApiKey()
-                    ? 'Using custom browser key'
-                    : hasApiKey()
-                      ? 'Using server .env key'
-                      : 'No API key configured'}
-                </strong>
-              </div>
-            </div>
-
-            <form onSubmit={handleSaveApiKey} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Browser Override API Key (optional)
-                </label>
-                <input
-                  type="password"
-                  value={apiKeyInput}
-                  onChange={e => setApiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
-                  className="w-full p-2.5 rounded-lg border border-slate-300 text-sm outline-none"
-                />
-              </div>
-              {apiKeySavedMsg && (
-                <p className="text-xs font-semibold text-emerald-600">{apiKeySavedMsg}</p>
-              )}
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApiKeyInput('');
-                    setCustomApiKey('');
-                    setApiKeySavedMsg('Cleared custom key.');
-                  }}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  Clear Override
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg theme-accent-bg text-white text-xs font-bold shadow"
-                >
-                  Save Key
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
